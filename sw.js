@@ -1,4 +1,4 @@
-const VERSI="bukukas-c2fbe218";
+const VERSI="bukukas-efeb0d64";
 const PUSTAKA=["cdnjs.cloudflare.com","www.gstatic.com","fonts.googleapis.com","fonts.gstatic.com"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(VERSI).then(c=>c.addAll(["./","config.js","manifest.webmanifest","icon-192.png"])))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("bukukas-")&&x!==VERSI).map(x=>caches.delete(x)))).then(()=>clients.claim())));

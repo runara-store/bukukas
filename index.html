@@ -162,6 +162,7 @@ label.btn{display:inline-block}label.btn:focus-within{outline:2px solid var(--ac
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="config.js"></script>
 <script>/* Penyimpanan Firebase: login Google, admin dan karyawan. */
 (()=>{
@@ -174,6 +175,12 @@ const layar=(pesan,tombol)=>{gerbang.innerHTML='<div class="card"><div style="fo
  if(tombol){const b=document.createElement("button");b.type="button";b.className="btn pri";b.textContent=tombol[0];b.onclick=e=>{e.stopPropagation();tombol[1]()};gerbang.firstChild.append(b)}
  if(!gerbang.isConnected)document.body.append(gerbang)};
 let auth=null,fs=null;
+const tampilMasuk=(pesan,masukPopup)=>{layar(pesan);const id=CONFIG.googleClientId;
+ if(!id){const b=document.createElement("button");b.type="button";b.className="btn pri";b.textContent="Masuk dengan Google";b.onclick=e=>{e.stopPropagation();masukPopup()};gerbang.firstChild.append(b);return}
+ const kotak=document.createElement("div");kotak.style.cssText="display:flex;justify-content:center;min-height:44px";gerbang.firstChild.append(kotak);
+ let n=0;(function pasang(){if(!window.google?.accounts?.id){if(n++<100)setTimeout(pasang,150);else kotak.textContent="Tidak bisa memuat Google Sign-In. Periksa internet lalu muat ulang.";return}
+  google.accounts.id.initialize({client_id:id,callback:r=>{layar("Memeriksa akun…");auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(r.credential)).catch(e=>tampilMasuk("Login gagal ("+(e.code||e.message)+"). Kirim kode ini ke pembuat aplikasi.",masukPopup))}});
+  google.accounts.id.renderButton(kotak,{theme:"filled_blue",size:"large",text:"signin_with",shape:"pill",locale:"id",width:260})})()};
 const gagal=e=>{if(e&&e.code==="permission-denied")throw Object.assign(new Error("ditolak"),{code:"invalid_argument"});throw e};
 const online=()=>{if(!navigator.onLine)throw Object.assign(new Error("offline"),{code:"unavailable"})};
 /* gabungkan beberapa koleksi Firestore menjadi satu koleksi aplikasi */
@@ -217,10 +224,10 @@ const siap=new Promise(selesai=>{
   if(!window.firebase?.firestore){layar("Tidak bisa memuat Firebase. Periksa internet.",["Coba lagi",()=>location.reload()]);return}
   firebase.initializeApp(CONFIG);auth=firebase.auth();fs=firebase.firestore();
   const masuk=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
-   auth.signInWithPopup(p).catch(e=>layar(e.code==="auth/unauthorized-domain"?"Alamat situs ini belum diizinkan di Firebase (Authorized domains).":e.code==="auth/popup-closed-by-user"?"Login dibatalkan.":"Login gagal ("+(e.code||e.message)+"). Kirim kode ini ke pembuat aplikasi.",["Masuk dengan Google",masuk]))};
+   auth.signInWithPopup(p).catch(e=>tampilMasuk(e.code==="auth/unauthorized-domain"?"Alamat situs ini belum diizinkan di Firebase (Authorized domains).":e.code==="auth/popup-closed-by-user"?"Login dibatalkan.":"Login gagal ("+(e.code||e.message)+"). Kirim kode ini ke pembuat aplikasi.",masuk))};
   const ganti=()=>auth.signOut();
   const periksa=async u=>{
-   if(!u){if(jalan){location.reload();return}layar("Masuk dengan akun Gmail yang sudah didaftarkan.",["Masuk dengan Google",masuk]);return}
+   if(!u){if(jalan){location.reload();return}tampilMasuk("Masuk dengan akun Gmail yang sudah didaftarkan.",masuk);return}
    layar("Memeriksa akun…");const email=(u.email||"").toLowerCase(),admin=u.emailVerified&&email===ADMIN;
    if(!admin){try{const d=await fs.doc("karyawan/"+email).get();if(!d.exists){layar(email+" belum didaftarkan. Minta admin menambahkannya.",["Ganti akun",ganti]);return}}
      catch(e){layar("Akun tidak bisa diperiksa. Periksa internet.",["Coba lagi",()=>periksa(u)]);return}}
