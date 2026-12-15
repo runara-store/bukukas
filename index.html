@@ -217,7 +217,7 @@ const siap=new Promise(selesai=>{
   if(!window.firebase?.firestore){layar("Tidak bisa memuat Firebase. Periksa internet.",["Coba lagi",()=>location.reload()]);return}
   firebase.initializeApp(CONFIG);auth=firebase.auth();fs=firebase.firestore();
   const masuk=()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
-   auth.signInWithPopup(p).catch(e=>layar(e.code==="auth/unauthorized-domain"?"Alamat situs ini belum diizinkan di Firebase (Authorized domains).":e.code==="auth/popup-closed-by-user"?"Login dibatalkan.":"Login gagal. Buka di Chrome atau Safari, bukan dari dalam WhatsApp.",["Masuk dengan Google",masuk]))};
+   auth.signInWithPopup(p).catch(e=>layar(e.code==="auth/unauthorized-domain"?"Alamat situs ini belum diizinkan di Firebase (Authorized domains).":e.code==="auth/popup-closed-by-user"?"Login dibatalkan.":"Login gagal ("+(e.code||e.message)+"). Kirim kode ini ke pembuat aplikasi.",["Masuk dengan Google",masuk]))};
   const ganti=()=>auth.signOut();
   const periksa=async u=>{
    if(!u){if(jalan){location.reload();return}layar("Masuk dengan akun Gmail yang sudah didaftarkan.",["Masuk dengan Google",masuk]);return}
