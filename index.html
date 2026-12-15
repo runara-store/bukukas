@@ -286,7 +286,11 @@ const stamp=()=>{syncAt=new Date().toTimeString().slice(0,5).replace(":",".")};
 
 /* penyimpanan */
 const saveLocal=()=>{try{localStorage.setItem("buku",JSON.stringify({data,cfg}))}catch(e){}};
-async function write(col,id,val){
+let kenal=null,ac=null;const milik=new Set();
+const bunyi=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();[[880,0],[1175,.17]].forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+t;o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.3,a+.02);g.gain.exponentialRampToValueAtTime(.001,a+.35);o.start(a);o.stop(a+.4)})}catch(e){}};
+addEventListener("pointerdown",()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}},{once:true});
+function kabar(b){if(kenal){const n=Object.keys(b).filter(i=>!kenal.has(i)&&!milik.has(i)&&!b[i].batal);if(n.length){bunyi();const x=b[n[0]];say("Nota baru: "+x.pihak+" · "+rp(total(x))+(n.length>1?" (+"+(n.length-1)+" lagi)":""))}}kenal=new Set(Object.keys(b))}
+async function write(col,id,val){if(col==="nota"&&val)milik.add(id);
  const apply=s=>{if(col==="config")cfg={...CFG,...val};else if(val)s[col][id]=val;else delete s[col][id]};
  if(demo){if(col!=="config")apply(demo);else apply(data);render();return true}
  if(mode==="load"){say("Data masih dimuat. Coba lagi sebentar.");return false}
@@ -300,7 +304,7 @@ async function connect(){
  const got=new Set(),ready=(k,s)=>{if(!s.metadata.fromCache){got.add(k);if(got.size===COLS.length+1){mode="db";stamp()}}render()};
  const fail=()=>say("Sambungan data terputus. Muat ulang halaman.");
  setTimeout(()=>{if(mode==="load")say("Data belum bisa dijangkau. Periksa koneksi.")},10000);
- COLS.forEach(k=>db.collection(k).onSnapshot(s=>{data[k]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));ready(k,s)},fail));
+ COLS.forEach(k=>db.collection(k).onSnapshot(s=>{const b=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(k==="nota"&&!s.metadata.fromCache)kabar(b);data[k]=b;ready(k,s)},fail));
  db.doc("config/app").onSnapshot(s=>{if(s.exists)cfg={...CFG,...s.data()};ready("cfg",s)},fail);
 }
 
