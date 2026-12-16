@@ -47,7 +47,7 @@ h1{font-size:23px;font-weight:800;margin:0 0 4px}h2{font-size:15.5px;font-weight
 .val{font-size:25px;font-weight:800;margin:12px 0 4px;overflow-wrap:anywhere}
 .up{color:var(--good)}.dn{color:var(--bad)}.d{font-size:12px;font-weight:800}
 .head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-canvas{display:block;width:100%}
+canvas{display:block;width:100%}#line,#pgraf{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.zoom{display:inline-flex;gap:5px;flex-wrap:wrap}.zoom .btn{padding:5px 11px;min-width:34px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .stats div{background:var(--glass2);border-radius:12px;padding:9px 10px;min-width:0}.stats small{display:block;color:var(--mut)}.stats b{font-size:13px;overflow-wrap:anywhere}
 .item{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -353,12 +353,12 @@ const refDay=()=>period==="date"?dFrom:period==="range"?dTo:day();
 const back=(d,n)=>{const [y,m,x]=d.split("-");return day(new Date(y,m-1,x-n))};
 const perText=()=>period==="date"?tgl(dFrom):period==="range"?tgl(dFrom)+" – "+tgl(dTo):PER[period];
 const range=()=>period==="date"?[dFrom,dFrom]:period==="range"?[dFrom,dTo]:period==="today"?[day(),day()]:period==="7"?[ago(6),day()]:period==="month"?[day().slice(0,7)+"-01",day().slice(0,7)+"-31"]:["0000","9999"];
-function series(){
- const nota=live(),end=refDay(),[ey,em]=end.split("-"),out=[];
- const add=(l,f)=>out.push([l,sum(nota.filter(n=>n.type==="jual"&&f(n.tgl)),total),sum(nota.filter(n=>n.type==="beli"&&f(n.tgl)),total)]);
- if(trend==="hari")for(let i=6;i>=0;i--){const d=back(end,i);add(tgl(d,false),x=>x===d)}
- else if(trend==="minggu")for(let i=5;i>=0;i--){const a=back(end,i*7+6),b=back(end,i*7);add(tgl(a,false),x=>x>=a&&x<=b)}
- else for(let i=5;i>=0;i--){const d=new Date(ey,em-1-i,1),m=day(d).slice(0,7);add(BLN[d.getMonth()],x=>x.startsWith(m))}
+function series(long){
+ const nota=live(),end=refDay(),[ey,em]=end.split("-"),out=[],C=(long?{hari:90,minggu:26,bulan:24}:DEF)[trend];
+ const add=(l,f,d)=>out.push([l,sum(nota.filter(n=>n.type==="jual"&&f(n.tgl)),total),sum(nota.filter(n=>n.type==="beli"&&f(n.tgl)),total),d]);
+ if(trend==="hari")for(let i=C-1;i>=0;i--){const d=back(end,i);add(tgl(d,false),x=>x===d,d)}
+ else if(trend==="minggu")for(let i=C-1;i>=0;i--){const a=back(end,i*7+6),b=back(end,i*7);add(tgl(a,false),x=>x>=a&&x<=b)}
+ else for(let i=C-1;i>=0;i--){const d=new Date(ey,em-1-i,1),m=day(d).slice(0,7);add(BLN[d.getMonth()]+(long?" "+String(d.getFullYear()).slice(2):""),x=>x.startsWith(m))}
  return out;
 }
 
@@ -369,6 +369,7 @@ const view=()=>{const h=location.hash.slice(1);return VIEWS[h]&&boleh(h)?h:staf(
 const empty=t=>`<div class="empty">${t}</div>`;
 const bar=(title,h="")=>`<div class="bar"><h1>${title}</h1>${h}</div>`;
 const btn=(a,label,v="",cls="")=>`<button type="button" class="btn ${cls}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+const zbtn=k=>`<span class="zoom"><button type="button" class="btn sm" data-a="zoom" data-v="${k}:in" aria-label="Perbesar">＋</button><button type="button" class="btn sm" data-a="zoom" data-v="${k}:out" aria-label="Perkecil">−</button><button type="button" class="btn sm" data-a="zoom" data-v="${k}:reset">Terbaru</button></span>`;
 const seg=(a,opts,cur)=>`<div class="seg">${opts.map(([k,l])=>`<button type="button" data-a="${a}" data-v="${k}" aria-pressed="${k===cur}">${l}</button>`).join("")}</div>`;
 const table=(head,rows,msg)=>`<div class="card scroll">${rows.length?`<table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>`:empty(msg)}</div>`;
 const rowActs=(a,col,id)=>`<div class="acts">${btn(a,"Edit",id,"sm")}${btn("del","Hapus",col+"/"+id,"sm del")}</div>`;
@@ -385,7 +386,7 @@ V.dashboard=()=>{
 <div id="dash"><h1>Selamat ${h<11?"Pagi":h<15?"Siang":h<18?"Sore":"Malam"}, ${esc(cfg.sapa)} 👋</h1><div class="sub">${esc(cfg.nama)} · ${custom()?"Data "+perText():tgl(day())+" · "+PER[period]}. Ringkasan usaha Anda.</div>
 <div class="grid k4">${card("#ef4444","💰","Omset Kotor (Total Penjualan)",rp(s.gross),"Total penjualan","dn",dlt)}${card("#16a34a","📈","Omset Bersih",rp(s.net),"Penjualan + Pemasukan lain − Pembelian − Biaya",s.net<0?"dn":"up")}${card("#f97316","🛒","Total Pembelian",rp(s.buy),`Biaya: ${rp(s.biaya)} · Pemasukan lain: ${rp(s.lain)}`)}${card("#d97706","⏳","Tagihan Belum Lunas",rp(s.due),`Saldo kas${custom()?" s/d "+tgl(ref,false):""}: ${rp(cash)}`)}
 ${card("#16a34a","⚖️","Kg Cabai Terjual",kg(s.sold),"Dari nota penjualan")}${card("#f97316","📦","Kg Cabai Dibeli",kg(s.bought),"Dari nota pembelian")}${card("#2563eb","🔁","Selisih Kg Dibeli − Terjual",kg(s.bought-s.sold),s.susutKg>0?"Susut cabai: "+kg(s.susutKg)+" (modal yang hilang)":"Tidak ada susut",'',s.susutRp>0?`<div class="d dn" style="font-size:15px">Susut ≈ ${rp(s.susutRp)}</div>`:"")}</div>
-<div class="grid mid"><div class="card"><div class="head"><h2>Tren Penjualan &amp; Pembelian</h2>${seg("trend",[["hari","Hari"],["minggu","Minggu"],["bulan","Bulan"]],trend)}${seg("chart",[["garis","Garis"],["batang","Batang"]],chart)}</div><div class="note" style="text-align:right"><span class="up">● Penjualan</span> &nbsp; <span class="dn">● Pembelian</span></div><canvas id="line" role="img" aria-label="Tren penjualan dan pembelian"></canvas>
+<div class="grid mid"><div class="card"><div class="head"><h2>Tren Penjualan &amp; Pembelian</h2>${seg("trend",[["hari","Hari"],["minggu","Minggu"],["bulan","Bulan"]],trend)}${zbtn("line")}${seg("chart",[["garis","Garis"],["batang","Batang"]],chart)}</div><div class="note" style="text-align:right"><span class="up">● Penjualan</span> &nbsp; <span class="dn">● Pembelian</span></div><canvas id="line" role="img" aria-label="Tren penjualan dan pembelian"></canvas><div class="note">Geser grafik untuk melihat ke belakang · gulir atau cubit untuk zoom · sentuh titik untuk melihat nilainya.</div>
 <div class="stats">${[["Penjualan "+hari,rp(tj)],["Pembelian "+hari,rp(sum(s.nota.filter(n=>n.type==="beli"&&n.tgl===ref),total))],["Nota "+hari,s.nota.filter(n=>n.tgl===ref).length],["Puncak penjualan",pk[1]?rp(pk[1])+" · "+pk[0]:"-"]].map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join("")}</div></div>
 <div class="card"><div class="head"><h2>Item Paling Laris</h2><span class="note">berdasarkan kg terjual</span></div>${s.items.slice(0,5).map((i,x)=>`<div class="item"><span class="rank" style="background:${COLOR[x]}">${x+1}</span><div><b>${esc(i.nama)}</b><div class="note">${nf(i.kg)} kg · ${i.n.size} nota</div><div class="track"><span style="width:${i.kg/max*100}%;background:${COLOR[x]}"></span></div></div><b>${rp(i.rp)}</b></div>`).join("")||empty("Belum ada penjualan.")}</div></div>
 <div class="grid k3"><div class="card scroll"><h2>Kilogram per Jenis Cabai</h2><table><tr><th>JENIS</th><th>DIBELI</th><th>TERJUAL</th><th>SELISIH</th></tr>${s.cab.map(x=>`<tr><td>${esc(x.nama)}</td><td>${kg(x.in)}</td><td>${kg(x.out)}</td><td>${kg(x.in-x.out)}</td></tr>`).join("")}<tr class="tot"><td>Total</td><td>${kg(s.bought)}</td><td>${kg(s.sold)}</td><td>${kg(s.bought-s.sold)}</td></tr></table></div>
@@ -428,25 +429,48 @@ V.tagihan=()=>{const t=staf()?"jual":tab.tagihan||"jual",g={};live().filter(n=>n
  const keys=Object.keys(g);return bar("Tagihan",staf()?"":seg("tabT",[["jual","Piutang pembeli"],["beli","Utang ke pemasok"]],t))+`<div class="card"><div class="lab">${t==="jual"?"Total belum dibayar pembeli":"Total belum Anda bayar"}</div><div class="val dn">${rp(sum(keys.flatMap(k=>g[k]),due))}</div></div><br>`+(keys.map(k=>`<div class="card scroll" style="margin-bottom:12px"><div class="head"><h2>${esc(k)}</h2><div class="acts"><b class="dn">${rp(sum(g[k],due))}</b>${t==="jual"?btn("tagih","Salin pesan tagihan",k,"sm"):""}</div></div><table>${g[k].map(n=>`<tr><td><b>${esc(n.no)}</b><div class="note">${tgl(n.tgl)}</div></td><td>${rp(total(n))}</td><td class="dn">Sisa ${rp(due(n))}</td><td><div class="acts">${btn("bayar","Bayar",n.id,"sm pri")}${btn("open","Buka",n.id,"sm")}</div></td></tr>`).join("")}</table></div>`).join("")||`<div class="card">${empty("Tidak ada tagihan. Semua sudah lunas.")}</div>`)};
 V.kas=()=>{let saldo=0;const rows=cashRows().map(r=>({...r,saldo:saldo+=r.masuk-r.keluar}));
  return bar("Buku Kas",btn("kas-new","+ Biaya","biaya")+btn("kas-new","+ Pemasukan Lain","masuk","pri"))+`<div class="grid k3">${[["Uang masuk",sum(rows,r=>r.masuk),"up"],["Uang keluar",sum(rows,r=>r.keluar),"dn"],["Saldo kas",saldo,""]].map(([a,b,c])=>`<div class="card"><div class="lab">${a}</div><div class="val ${c}">${rp(b)}</div></div>`).join("")}</div>`+table(["TANGGAL","KETERANGAN","MASUK","KELUAR","SALDO",""],rows.reverse().map(r=>`<tr><td>${tgl(r.tgl)}</td><td class="l">${esc(r.ket)}</td><td class="up">${r.masuk?rp(r.masuk):""}</td><td class="dn">${r.keluar?rp(r.keluar):""}</td><td><b>${rp(r.saldo)}</b></td><td>${r.id?rowActs("kas-edit","kas",r.id):""}</td></tr>`),"Belum ada transaksi kas.")};
-let pgBarang="",pgDays="30",pgChart="garis";
+let pgBarang="",pgDays="all",pgChart="garis";
+const HR3=["Min","Sen","Sel","Rab","Kam","Jum","Sab"],hariIdx=s=>{const [y,m,d]=s.split("-");return new Date(y,m-1,d).getDay()},hariDari=s=>HR3[hariIdx(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),DEF={hari:7,minggu:6,bulan:6};
+const TV={line:{n:0,off:0},pg:{n:0,off:0}},GEO={line:null,pg:null},HOV={line:null,pg:null};
+const redraw=k=>k==="line"?draw():drawPetani();
+function zoomTo(k,newN,f){const g=GEO[k];if(!g)return;const N=g.N;newN=clamp(Math.round(newN),Math.min(3,N),N);const start=N-g.off-g.n,idx=start+f*g.n,ns=clamp(idx-f*newN,0,N-newN);TV[k]={n:newN,off:Math.round(N-newN-ns)};HOV[k]=null;redraw(k)}
+function zoomStep(k,dir,f){const g=GEO[k];if(!g)return;const n=g.n;zoomTo(k,dir>0?Math.min(n-1,Math.round(n*.75)):Math.max(n+1,Math.round(n*1.4)),f)}
+function panTo(k,off){const g=GEO[k];if(!g)return;TV[k]={n:g.n,off:clamp(Math.round(off),0,g.N-g.n)};redraw(k)}
+function tip(x,w,px,lines,cols,T,B,c){x.save();x.strokeStyle=c("--mut");x.setLineDash([4,3]);x.beginPath();x.moveTo(px,T);x.lineTo(px,B);x.stroke();x.setLineDash([]);
+ x.font="700 11.5px 'Plus Jakarta Sans',sans-serif";const pad=cols.some(Boolean)?12:0,bw=Math.max(...lines.map((s,i)=>x.measureText(s).width+(cols[i]?12:0)))+16,bh=lines.length*17+8;let bx=px+10;if(bx+bw>w-4)bx=px-10-bw;bx=Math.max(4,bx);
+ x.fillStyle=c("--ink");x.globalAlpha=.93;x.beginPath();x.rect(bx,T+2,bw,bh);x.fill();x.globalAlpha=1;x.textAlign="left";x.textBaseline="middle";
+ lines.forEach((s,i)=>{const y=T+2+4+8.5+i*17;let tx=bx+8;if(cols[i]){x.fillStyle=cols[i];x.beginPath();x.arc(tx+4,y,4,0,7);x.fill();tx+=12}x.fillStyle=c("--bg");x.fillText(s,tx,y)});x.restore()}
 const PCOL=["#f4621f","#2563eb","#18a34a","#7c3aed","#d97706","#db2777"];
 function petaniSeries(){const from=pgDays==="all"?"0000":ago(+pgDays-1),l=all("petani").filter(r=>r.tgl>=from&&(!pgBarang||low(r.barang)===pgBarang)),dates=[...new Set(l.map(r=>r.tgl))].sort(),m={};
  l.forEach(r=>{const o=m[low(r.barang)]??={nama:r.barang,n:0,v:{}},c=o.v[r.tgl]??={s:0,n:0};c.s+=+r.harga;c.n++;o.n++});
  return{dates,series:Object.values(m).sort((a,b)=>b.n-a.n).slice(0,6).map(o=>({nama:o.nama,v:dates.map(d=>o.v[d]?o.v[d].s/o.v[d].n:null)}))}}
-function drawPetani(){const cv=$("pgraf");if(!cv)return;const {dates,series}=petaniSeries(),css=getComputedStyle(document.documentElement),c=k=>css.getPropertyValue(k).trim(),[x,w]=ctxFor(cv,260);
+function drawPetani(){const cv=$("pgraf");if(!cv)return;const {dates:AD,series:AS}=petaniSeries(),css=getComputedStyle(document.documentElement),c=k=>css.getPropertyValue(k).trim(),[x,w]=ctxFor(cv,276),N=AD.length;
  x.font="11px 'Plus Jakarta Sans',sans-serif";x.textBaseline="middle";
- if(!dates.length){x.fillStyle=c("--mut");x.textAlign="center";x.fillText("Belum ada data pada pilihan ini.",w/2,120);return}
- const vals=series.flatMap(s=>s.v.filter(v=>v!==null)),bars=pgChart==="batang",mx=Math.max(...vals),mn=Math.min(...vals);
+ if(!N){GEO.pg=null;x.fillStyle=c("--mut");x.textAlign="center";x.fillText("Belum ada data pada pilihan ini.",w/2,120);return}
+ const n=clamp(TV.pg.n||Math.min(N,20),Math.min(3,N),N),off=clamp(TV.pg.off,0,N-n),a=N-off-n,dates=AD.slice(a,a+n),series=AS.map(s=>({nama:s.nama,v:s.v.slice(a,a+n)}));
+ const vals=series.flatMap(s=>s.v.filter(v=>v!==null)),bars=pgChart==="batang";if(!vals.length)vals.push(0);const mx=Math.max(...vals),mn=Math.min(...vals);
  let lo=bars?0:Math.max(0,Math.floor(mn*.9/1000)*1000),hi=Math.ceil(mx*1.05/1000)*1000;if(hi<=lo)hi=lo+1000;
- const L=54,R=14,T=12,B=228,n=dates.length,slot=(w-L-R)/n,X=i=>L+slot*(i+.5),Y=v=>B-(B-T)*(v-lo)/(hi-lo),short=v=>v>=1e6?nf(v/1e6)+" jt":nf(Math.round(v/100)/10)+" rb";
+ const L=54,R=14,T=12,B=228,slot=(w-L-R)/n,X=i=>L+slot*(i+.5),Y=v=>B-(B-T)*(v-lo)/(hi-lo),short=v=>v>=1e6?nf(v/1e6)+" jt":nf(Math.round(v/100)/10)+" rb";
+ GEO.pg={N,n,off,L,R,w,idx:xx=>clamp(Math.floor((xx-L)/slot),0,n-1)};
  for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5,y=Y(v);x.strokeStyle=c("--line");x.beginPath();x.moveTo(L,y);x.lineTo(w-R,y);x.stroke();x.fillStyle=c("--mut");x.textAlign="right";x.fillText(short(v),L-7,y)}
- x.textAlign="center";x.fillStyle=c("--mut");const st=Math.ceil(n/8);dates.forEach((d,i)=>{if(i%st===0)x.fillText(tgl(d,false),X(i),B+16)});
+ x.textAlign="center";x.fillStyle=c("--mut");const st=Math.ceil(n/Math.max(2,Math.floor((w-L-R)/54)));dates.forEach((d,i)=>{if((n-1-i)%st)return;x.fillText(tgl(d,false),X(i),B+16);x.fillText(hariDari(d),X(i),B+30)});
  series.forEach((s,k)=>{const col=PCOL[k%PCOL.length];x.fillStyle=col;x.strokeStyle=col;
   if(bars){const gw=Math.min(slot*.8,64),bw=gw/series.length;s.v.forEach((v,i)=>{if(v!==null)x.fillRect(X(i)-gw/2+k*bw,Y(v),Math.max(2,bw-1),B-Y(v))});return}
   x.lineWidth=2.5;x.beginPath();let on=false;s.v.forEach((v,i)=>{if(v===null)return;on?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));on=true});x.stroke();x.lineWidth=1;
-  s.v.forEach((v,i)=>{if(v===null)return;x.beginPath();x.arc(X(i),Y(v),3.5,0,7);x.fill()})})}
+  s.v.forEach((v,i)=>{if(v===null)return;x.beginPath();x.arc(X(i),Y(v),n>40?2:3.5,0,7);x.fill()})});
+ const hv=HOV.pg;if(hv!=null&&dates[hv]){const ls=[hariDari(dates[hv])+", "+tgl(dates[hv])],cs=[null];series.forEach((s,k)=>{if(s.v[hv]!==null){ls.push(s.nama+" "+rp(Math.round(s.v[hv])));cs.push(PCOL[k%PCOL.length])}});tip(x,w,X(hv),ls,cs,T,B,c)}}
+function polaHari(){const g={};all("petani").filter(r=>!pgBarang||low(r.barang)===pgBarang).forEach(r=>{const o=g[low(r.barang)]??={nama:r.barang,n:0,d:{}},c=o.d[r.tgl]??={s:0,n:0};c.s+=+r.harga;c.n++;o.n++});
+ return Object.values(g).sort((a,b)=>b.n-a.n).slice(0,3).map(o=>{const ds=Object.keys(o.d).sort(),h=Array.from({length:7},()=>({s:0,n:0})),av=d=>o.d[d].s/o.d[d].n;
+  for(let i=1;i<ds.length;i++){const w=hariIdx(ds[i]);h[w].s+=av(ds[i])-av(ds[i-1]);h[w].n++}
+  return{nama:o.nama,h:h.map(z=>({a:z.n?Math.round(z.s/z.n):0,n:z.n}))}})}
+function polaHTML(){const P=polaHari().filter(p=>p.h.some(z=>z.n));if(!P.length)return `<p class="note">Pola naik-turun per hari akan muncul setelah ada minimal dua catatan harga di hari yang berbeda.</p>`;
+ const urut=[1,2,3,4,5,6,0],isi=z=>z.n?`<span class="${z.a>0?"up":z.a<0?"dn":""}">${z.a>0?"▲ ":z.a<0?"▼ ":""}${z.a?rp(Math.abs(z.a)):"tetap"}</span> <small>(${z.n}x)</small>`:"—";
+ const kata=P.map(p=>{const hs=urut.filter(d=>p.h[d].n),nk=hs.filter(d=>p.h[d].a>0).sort((a,b)=>p.h[b].a-p.h[a].a)[0],tr=hs.filter(d=>p.h[d].a<0).sort((a,b)=>p.h[a].a-p.h[b].a)[0];
+  return `<div><b>${esc(p.nama)}</b>: ${nk!=null?`naik paling besar di hari <span class="up">${HR3[nk]}</span> (▲ ${rp(p.h[nk].a)})`:"belum ada hari yang naik"}${tr!=null?`, turun paling besar di hari <span class="dn">${HR3[tr]}</span> (▼ ${rp(Math.abs(p.h[tr].a))})`:""}.</div>`}).join("");
+ return `<h3 style="margin:16px 0 6px;font-size:15px">Pola naik-turun per hari</h3><div class="note" style="margin-bottom:8px">${kata}</div><div class="scroll"><table><tr><th>HARI</th>${P.map(p=>`<th>${esc(p.nama)}</th>`).join("")}</tr>${urut.map(d=>`<tr><td><b>${HR3[d]}</b></td>${P.map(p=>`<td>${isi(p.h[d])}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Rata-rata perubahan harga dibanding catatan sebelumnya, dikelompokkan menurut hari catatan. Angka dalam kurung adalah jumlah catatan. Makin banyak catatan, makin bisa diandalkan.</p>`}
 const petaniGrafik=()=>{const nama={};all("petani").forEach(r=>nama[low(r.barang)]=r.barang);const {series}=petaniSeries();
- return `<div class="card" style="margin-bottom:14px"><div class="head"><h2>Grafik harga petani</h2>${seg("pgChart",[["garis","Garis"],["batang","Batang"]],pgChart)}</div><div class="bar"><select id="pgBarang" aria-label="Barang"><option value="">Semua barang</option>${Object.entries(nama).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}"${k===pgBarang?" selected":""}>${esc(v)}</option>`).join("")}</select><select id="pgDays" aria-label="Periode">${[["14","14 hari terakhir"],["30","30 hari terakhir"],["90","90 hari terakhir"],["all","Semua"]].map(([k,v])=>`<option value="${k}"${k===pgDays?" selected":""}>${v}</option>`).join("")}</select></div><canvas id="pgraf" role="img" aria-label="Grafik harga petani per kg"></canvas><div class="note" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${series.map((s,k)=>`<span><span style="color:${PCOL[k%PCOL.length]}">●</span> ${esc(s.nama)}</span>`).join("")}<span>Harga per kg. Kalau satu hari ada beberapa petani, dipakai rata-ratanya.</span></div></div>`};
+ return `<div class="card" style="margin-bottom:14px"><div class="head"><h2>Grafik harga petani</h2>${seg("pgChart",[["garis","Garis"],["batang","Batang"]],pgChart)}${zbtn("pg")}</div><div class="bar"><select id="pgBarang" aria-label="Barang"><option value="">Semua barang</option>${Object.entries(nama).sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}"${k===pgBarang?" selected":""}>${esc(v)}</option>`).join("")}</select><select id="pgDays" aria-label="Periode">${[["14","14 hari terakhir"],["30","30 hari terakhir"],["90","90 hari terakhir"],["all","Semua"]].map(([k,v])=>`<option value="${k}"${k===pgDays?" selected":""}>${v}</option>`).join("")}</select></div><canvas id="pgraf" role="img" aria-label="Grafik harga petani per kg"></canvas><div class="note" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px">${series.map((s,k)=>`<span><span style="color:${PCOL[k%PCOL.length]}">●</span> ${esc(s.nama)}</span>`).join("")}<span>Harga per kg. Kalau satu hari ada beberapa petani, dipakai rata-ratanya.</span></div><div class="note">Geser grafik untuk melihat ke belakang · gulir atau cubit untuk zoom · sentuh titik untuk melihat nilainya.</div>${polaHTML()}</div>`};
 V.petani=()=>{const l=all("petani").sort((a,b)=>b.tgl.localeCompare(a.tgl));
  return bar("Harga Petani",btn("petani-edit","+ Catat harga","","pri"))+(l.length?petaniGrafik():"")+table(["TANGGAL","BARANG","PETANI","HARGA / KG","PERUBAHAN",""],l.map((r,i)=>{const p=l.slice(i+1).find(x=>low(x.barang)===low(r.barang)&&low(x.petani)===low(r.petani)),d=p?r.harga-p.harga:0;return `<tr><td>${tgl(r.tgl)}</td><td><b>${esc(r.barang)}</b></td><td>${esc(r.petani)}</td><td>${rp(r.harga)}</td><td class="${d>0?"up":d<0?"dn":""}">${d?(d>0?"▲ ":"▼ ")+rp(Math.abs(d)):"—"}</td><td>${rowActs("petani-edit","petani",r.id)}</td></tr>`}),"Catat harga dari petani untuk melihat naik-turunnya.")};
 const hargaList=()=>all("harga").sort((a,b)=>a.barang.localeCompare(b.barang));
@@ -549,18 +573,21 @@ function render(){
 function filter(){main.querySelectorAll("tr[data-id]").forEach(r=>{const n=store().nota[r.dataset.id];r.hidden=!(n&&cocok(n))})}
 function ctxFor(cv,h){const w=cv.clientWidth||300,d=2.5;cv.width=w*d;cv.height=h*d;cv.style.height=h+"px";const x=cv.getContext("2d");x.scale(d,d);return[x,w]}
 function draw(){
- if(!$("line"))return;const css=getComputedStyle(document.documentElement),c=k=>css.getPropertyValue(k).trim(),D=series(),n=D.length;
- let [x,w]=ctxFor($("line"),240);const L=50,R=18,T=10,B=216;
+ if(!$("line"))return;const css=getComputedStyle(document.documentElement),c=k=>css.getPropertyValue(k).trim(),FULL=series(true),N=FULL.length,n=clamp(TV.line.n||DEF[trend],Math.min(3,N),N),off=clamp(TV.line.off,0,N-n),D=FULL.slice(N-off-n,N-off);
+ let [x,w]=ctxFor($("line"),258);const L=50,R=18,T=10,B=216;
  const top=Math.max(1e5,...D.flatMap(r=>[r[1],r[2]])),p=10**Math.floor(Math.log10(top/5)),step=[1,2,2.5,5,10].map(m=>m*p).find(s=>s*5>=top),M=step*5;
  const short=v=>v>=1e6?nf(v/1e6)+" jt":v>=1e3?nf(v/1e3)+" rb":nf(v);
  x.font="11px 'Plus Jakarta Sans',sans-serif";x.textBaseline="middle";
  for(let i=0;i<=5;i++){const y=B-(B-T)*i/5;x.strokeStyle=c("--line");x.beginPath();x.moveTo(L,y);x.lineTo(w-R,y);x.stroke();x.fillStyle=c("--mut");x.textAlign="right";x.fillText(short(step*i),L-7,y)}
  const slot=(w-L-R)/n,bars=chart==="batang",X=i=>bars?L+slot*(i+.5):L+(w-R-L)*i/(n-1),Y=v=>B-(B-T)*v/M;
- x.textAlign="center";D.forEach((r,i)=>{x.fillStyle=c("--mut");x.fillText(r[0],X(i),B+15)});
+ GEO.line={N,n,off,L,R,w,idx:xx=>bars?Math.round((xx-L)/slot-.5):Math.round((xx-L)/((w-R-L)/(n-1)))};
+ const st=Math.ceil(n/Math.max(2,Math.floor((w-L-R)/58)));
+ x.textAlign="center";D.forEach((r,i)=>{if((n-1-i)%st)return;x.fillStyle=c("--mut");x.fillText(r[0],X(i),B+15);if(r[3])x.fillText(hariDari(r[3]),X(i),B+29)});
  [[1,c("--good")],[2,c("--bad")]].forEach(([k,col])=>{x.fillStyle=col;
   if(bars){const bw=Math.min(22,slot*.32);D.forEach((r,i)=>x.fillRect(X(i)+(k-2)*bw,Y(r[k]),bw-1,B-Y(r[k])));return}
   const path=()=>{x.moveTo(X(0),Y(D[0][k]));for(let i=1;i<n;i++){const m=(X(i-1)+X(i))/2;x.bezierCurveTo(m,Y(D[i-1][k]),m,Y(D[i][k]),X(i),Y(D[i][k]))}};
   x.beginPath();path();x.lineTo(X(n-1),B);x.lineTo(X(0),B);x.globalAlpha=.15;x.fill();x.globalAlpha=1;x.beginPath();path();x.strokeStyle=col;x.lineWidth=2.5;x.stroke();x.lineWidth=1});
+ {const hi=HOV.line;if(hi!=null&&D[hi]){const r=D[hi];tip(x,w,X(hi),[(r[3]?hariDari(r[3])+", ":"")+r[0],"Penjualan "+rp(r[1]),"Pembelian "+rp(r[2])],[null,c("--good"),c("--bad")],T,B,c)}}
  const v=$("gauge").dataset.v.split(",").map(Number),t=v[0]+v[1]+v[2];
  [x,w]=ctxFor($("gauge"),160);const r=Math.min(w/2-8,140);x.lineWidth=Math.min(40,r*.3);const rr=r-x.lineWidth/2;
  x.strokeStyle=c("--line");x.beginPath();x.arc(w/2,150,rr,Math.PI,2*Math.PI);x.stroke();
@@ -678,7 +705,8 @@ document.addEventListener("click",async e=>{
  else if(a==="close"){close();render()}
  else if(a==="demo-on"){demo=sample();render()}
  else if(a==="demo-off"){demo=null;sel={};render()}
- else if(a==="trend"){trend=v;render()}
+ else if(a==="zoom"){const [k,m]=v.split(":");if(GEO[k]){if(m==="reset"){TV[k]={n:0,off:0};HOV[k]=null;redraw(k)}else zoomStep(k,m==="in"?1:-1,.5)}}
+ else if(a==="trend"){trend=v;TV.line={n:0,off:0};HOV.line=null;render()}
  else if(a==="chart"){chart=v;render()}
  else if(a==="pgChart"){pgChart=v;render()}
  else if(a==="tab"){tab.jual=v;render()}
@@ -724,13 +752,25 @@ document.addEventListener("change",e=>{const t=e.target;if(t.dataset.st){ubahSta
  if(t.id==="fSt"){$("wBayar").hidden=t.value!=="cicil";return}
  if(t.id==="rj"||t.id==="rf"||t.id==="rt"){if(t.id==="rj")rj=t.value;else if(t.id==="rf")rf=t.value;else rt=t.value;filter();return}
  if(t.id==="showModal"){showModal=t.checked;render();return}
- if(t.id==="pgBarang"){pgBarang=t.value;render();return}
- if(t.id==="pgDays"){pgDays=t.value;render();return}
+ if(t.id==="pgBarang"){pgBarang=t.value;TV.pg={n:0,off:0};HOV.pg=null;render();return}
+ if(t.id==="pgDays"){pgDays=t.value;TV.pg={n:0,off:0};HOV.pg=null;render();return}
  if(t.id==="lapMode"){lapMode=t.value;if(lapFrom>lapTo)lapTo=lapFrom;render();return}
  if((t.id==="lFrom"||t.id==="lTo")&&t.value>="2000"){if(t.id==="lFrom"){lapFrom=t.value;if(lapTo<lapFrom)lapTo=lapFrom}else{lapTo=t.value;if(lapFrom>lapTo)lapFrom=lapTo}render();return}
  if(e.target.id==="period"){period=e.target.value;if(period==="range"&&dFrom>dTo)dTo=dFrom;render()}else if((e.target.id==="dFrom"||e.target.id==="dTo")&&e.target.value>="2000"){if(e.target.id==="dFrom"){dFrom=e.target.value;if(dTo<dFrom)dTo=dFrom}else{dTo=e.target.value;if(dFrom>dTo)dFrom=dTo}render()}else if(e.target.id==="opMonth"&&e.target.value){opMonth=e.target.value;render()}else if(e.target.id==="month"&&e.target.value){lapMonth=e.target.value;render()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){menu(false);if(!modal.hidden)close()}});
 addEventListener("hashchange",()=>{q="";menu(false);document.activeElement?.blur();render();scrollTo(0,0)});
+{const P=new Map();let drag=null,pin=null;const kOf=e=>e.target.id==="line"?"line":e.target.id==="pgraf"?"pg":null,posX=(e,k)=>e.clientX-e.target.getBoundingClientRect().left;
+ const hover=(k,e)=>{const g=GEO[k];if(!g)return;const i=clamp(g.idx(posX(e,k)),0,g.n-1);if(HOV[k]!==i){HOV[k]=i;redraw(k)}};
+ main.addEventListener("wheel",e=>{const k=kOf(e);if(!k||!GEO[k])return;e.preventDefault();const g=GEO[k];zoomStep(k,e.deltaY<0?1:-1,clamp((posX(e,k)-g.L)/(g.w-g.L-g.R),0,1))},{passive:false});
+ main.addEventListener("pointerdown",e=>{const k=kOf(e);if(!k||!GEO[k])return;try{e.target.setPointerCapture(e.pointerId)}catch(x){}P.set(e.pointerId,{x:e.clientX});
+  if(P.size===2){const [a,b]=[...P.values()];pin={k,d:Math.abs(a.x-b.x)||1,n:GEO[k].n};drag=null}else{drag={k,x:e.clientX,off:GEO[k].off,moved:false,id:e.pointerId};pin=null}});
+ main.addEventListener("pointermove",e=>{const k=kOf(e);if(!k||!GEO[k])return;if(P.has(e.pointerId))P.get(e.pointerId).x=e.clientX;
+  if(pin&&P.size===2){const [a,b]=[...P.values()],g=GEO[k],mid=(a.x+b.x)/2-e.target.getBoundingClientRect().left;zoomTo(k,pin.n*pin.d/(Math.abs(a.x-b.x)||1),clamp((mid-g.L)/(g.w-g.L-g.R),0,1));return}
+  if(drag&&drag.k===k&&e.pointerId===drag.id){const dx=e.clientX-drag.x;if(Math.abs(dx)>4)drag.moved=true;if(drag.moved){const g=GEO[k];HOV[k]=null;panTo(k,drag.off+dx/((g.w-g.L-g.R)/g.n))}return}
+  if(e.pointerType==="mouse")hover(k,e)});
+ const fin=e=>{const k=kOf(e);if(drag&&!drag.moved&&e.type==="pointerup"&&k)hover(k,e);P.delete(e.pointerId);if(P.size<2)pin=null;if(!P.size)drag=null};
+ main.addEventListener("pointerup",fin);main.addEventListener("pointercancel",fin);
+ main.addEventListener("pointerout",e=>{const k=kOf(e);if(k&&e.pointerType==="mouse"&&HOV[k]!=null){HOV[k]=null;redraw(k)}})}
 let lastW=0;new ResizeObserver(()=>{if(busy)return;const w=$("wrap").clientWidth;if(w===lastW)return;lastW=w;$("wrap").classList.toggle("narrow",w<860);draw();drawPetani();fit()}).observe($("wrap"));
 render();document.fonts?.ready.then(()=>{draw();drawPetani();fit()});connect();
 
